@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from . import builder, config, fs_ops, smoke, state
+from . import builder, config, fs_ops, runtime, smoke, state
 from .adapters import adapter
 from .models import HubError, Report, require
 from .paths import inside, resolve_command
@@ -31,6 +31,9 @@ def inspect(paths, data, unit, host, binding):
             config.check_skill(folder, skill["name"])
     for path in spec["artifacts"]:
         require(inside(directory, path).exists(), 8, f"Missing build artifact {path}")
+    if spec.get("runtime"):
+        revision = paths.revisions(unit) / binding["rev_id"]
+        check_revision(revision, directory, unit, data["units"][unit], binding)
 
 
 def status(paths, data, unit, host, binding):
@@ -55,7 +58,10 @@ def orphan_error(paths, data, host, key, view=None):
 
 def dependencies(spec, install_dir):
     req = spec["requires"]
-    for binary in spec["requires_cli"] + req.get("binaries", []):
+    binaries = spec["requires_cli"] + req.get("binaries", [])
+    if spec.get("runtime") and "uv" not in binaries:
+        binaries.append("uv")
+    for binary in binaries:
         require(resolve_command(binary), 8, f"Required binary missing: {binary}")
     names = list(req.get("env_vars", []))
     for server in spec["mcp_servers"]:
@@ -136,7 +142,7 @@ def run(paths, data, unit=None, hosts=None, live=False, timeout=5):
                 directory = Path(binding["install_dir"])
                 spec = binding["spec_snapshot"]
                 revision = paths.revisions(name) / binding["rev_id"]
-                if directory not in scanned:
+                if not spec.get("runtime") and directory not in scanned:
                     check_revision(revision, directory, name, record, binding)
                     scanned.add(directory)
                 dependencies(spec, directory)
@@ -156,6 +162,10 @@ def run(paths, data, unit=None, hosts=None, live=False, timeout=5):
 
 def check_revision(revision, directory, name, record, binding, *, full=False):
     """Inspect the selection for doctor and the entire retained revision before activation."""
+    if binding["spec_snapshot"].get("runtime"):
+        runtime.check(revision, directory, record, binding)
+        builder.tree_check(directory, lint=True, link_root=directory)
+        return
     venv = None
     if record["type"] == "bundle":
         manifest = binding["spec_snapshot"].get("manifest") or binding["source"].get(

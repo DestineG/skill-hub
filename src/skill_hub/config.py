@@ -76,7 +76,10 @@ def catalog(path):
         hosts(item.setdefault("hosts", default_hosts))
         src = item["source"]
         fields(src, "kind url", "ref commit subpath " +
-               ("skill_name" if item["type"] == "skill" else "manifest"))
+               ("skill_name runtime" if item["type"] == "skill" else "manifest"))
+        if "runtime" in src:
+            require(relative(src["runtime"]).parts, 5, "Unsafe relative path")
+            require(item["trust"] == "own", 5, "Third-party skill runtimes prohibited")
         require(src["kind"] == "git")
         check_url(src["url"], source=True)
         pinned = isinstance(src.get("commit"), str) and SHA.fullmatch(src["commit"])
@@ -94,6 +97,27 @@ def catalog(path):
         if item["type"] == "skill":
             identifier(src.get("skill_name", name), skill=True)
     return data["capabilities"]
+
+
+def runtime_manifest(path):
+    data = load(path)
+    fields(data, "schema_version kind python lock", "verify_imports timeout_sec")
+    schema(data)
+    require(data["kind"] == "python-uv")
+    spec = data["python"]
+    require(isinstance(spec, str) and re.fullmatch(
+        r"(?:(?:>=|<=|==|!=|~=|>|<)[ \t]*)?[0-9]+\.[0-9]+(?:\.[0-9]+)?"
+        r"(?:,[ \t]*(?:>=|<=|==|!=|~=|>|<)[ \t]*[0-9]+\.[0-9]+(?:\.[0-9]+)?)*", spec, re.ASCII),
+        2, "Invalid Python version specifier")
+    require(relative(data["lock"]).parts, 5, "Unsafe relative path")
+    imports = data.setdefault("verify_imports", [])
+    strings(imports)
+    require(len(imports) <= 32 and all(
+        re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*", mod)
+        for mod in imports), 2, "Invalid runtime imports")
+    timeout = data.setdefault("timeout_sec", 180)
+    require(type(timeout) is int and 10 <= timeout <= 600)
+    return data
 
 
 def manifest(path, name, trust, *, local_roots=()):

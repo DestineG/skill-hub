@@ -128,9 +128,14 @@ def _legacy_source(record, binding, subpath):
     source = dict(record["source"])
     if record["mode"] != "dev" and "commit" in source:
         source["commit"] = binding["resolved_commit"]
-    if subpath.parts or (record["mode"] != "dev" and "subpath" in source):
-        source["subpath"] = subpath.as_posix()
     spec = binding["spec_snapshot"]
+    if spec.get("runtime"):
+        # The fixed skill/ mount does not encode the original repository subpath.
+        source["runtime"] = spec["runtime"]["manifest"]
+    else:
+        source.pop("runtime", None)
+        if subpath.parts or (record["mode"] != "dev" and "subpath" in source):
+            source["subpath"] = subpath.as_posix()
     manifest = spec.get("manifest")
     if manifest and ("manifest" in source or manifest != "skill-bundle.toml"):
         source["manifest"] = manifest
@@ -144,6 +149,10 @@ def validate_binding(paths, unit, host, binding, *, bundle):
     try:
         spec = binding["spec_snapshot"]
         directory = Path(binding["install_dir"])
+        if spec.get("runtime") or "runtime" in binding["source"]:
+            require(not bundle and spec["runtime"]["manifest"] == binding["source"]["runtime"]
+                    and directory == paths.revisions(unit) / binding["rev_id"] / "skill"
+                    and len(spec["skills"]) == 1 and spec["skills"][0]["path"] == ".")
         skills = {identifier(s["name"], skill=True): directory / relative(s["path"])
                   for s in spec["skills"]}
         links = {s["name"]: s for s in binding["skills"]}

@@ -3,7 +3,7 @@
 import tempfile
 from pathlib import Path
 
-from . import builder, config, doctor, git_ops, state, tx
+from . import builder, config, doctor, fs_ops, git_ops, runtime, state, tx
 from .adapters import adapter
 from .models import HubError, Report, require
 from .paths import inside
@@ -71,16 +71,26 @@ class Engine:
         client = adapter(self.paths, self.data, unit, host)
         current = self.data["units"].get(unit, {}).get("hosts", {}).get(host)
         plan = client.plan(binding)
-        if action == "enable":
+        if binding and binding["status"] == "enabled":
             revision = self.paths.revisions(unit) / binding["rev_id"]
-            doctor.check_revision(revision, Path(binding["install_dir"]), unit, record, binding,
-                                  full=True)
-        # Validate before the first mount as well as on an idempotent enable.
-        # An unbuilt development snapshot is valid until doctor checks it.
-        if binding and binding["status"] == "enabled" and record["mode"] != "dev":
             directory = Path(binding["install_dir"])
-            for artifact in binding["spec_snapshot"]["artifacts"]:
-                require(inside(directory, artifact).exists(), 6, "Missing build artifact")
+            spec = binding["spec_snapshot"]
+            unbuilt = record["mode"] == "dev" and "dev_source_sha256" not in spec
+            if spec.get("runtime") and unbuilt:
+                # An intentionally unbuilt snapshot may be mounted, but has no runtime tree.
+                fs_ops.plain(revision.parent, directory)
+                require(directory == revision / "skill" and "runtime_receipt_sha256" not in spec
+                        and {p.name for p in revision.iterdir()} == {"skill"},
+                        5, "Invalid unbuilt runtime revision")
+                runtime.check_inputs(directory, spec["runtime"])
+                builder.tree_check(directory, lint=True, link_root=directory)
+            elif action == "enable":
+                doctor.check_revision(revision, directory, unit, record, binding, full=True)
+            elif spec.get("runtime"):
+                runtime.check(revision, directory, record, binding)
+            if record["mode"] != "dev":
+                for artifact in spec["artifacts"]:
+                    require(inside(directory, artifact).exists(), 6, "Missing build artifact")
         if current == binding:
             action = "unchanged"
         elif not self.preview:
@@ -231,6 +241,9 @@ class Engine:
                 if dev and build and (spec.get("dev_source_sha256") != fingerprint or any(
                         not inside(Path(binding["install_dir"]), p).exists() for p in spec["artifacts"])):
                     continue
+                if spec.get("runtime") and build and not runtime.runtime_ready(
+                        self.paths.revisions(unit) / binding["rev_id"], Path(binding["install_dir"]), spec):
+                    continue
                 refreshed = dict(spec, requires_cli=item.get("requires_cli", []))
                 enabled = dict(binding, status="enabled", spec_snapshot=refreshed)
                 self.attempt(lambda: self.project(unit, host, old, enabled, "enable"), unit, host)
@@ -246,13 +259,18 @@ class Engine:
         try:
             with builder.prepared_source(self.paths, unit, item, sha, dev, targets) as (base, source):
                 root = state.stage(self.paths, self.data, unit, sha, targets)
-                directory = builder.populate(root, base, source, dev=dev is not None)
+                target = "skill" if "runtime" in item["source"] else None
+                directory = builder.populate(root, base, source, dev=dev is not None, target_subdir=target)
+                if target:
+                    require(directory == root / "skill", 5, "Invalid runtime layout")
             # Fingerprint the actual copy before a build can add generated files.
             fingerprint = builder.dev_digest(directory) if dev else None
             spec = builder.snapshot(self.paths, unit, item, directory, build, revision=root)
             if dev and build:
                 spec["dev_source_sha256"] = fingerprint
             if update and dev:
+                if spec.get("runtime") and not runtime.runtime_ready(root, directory, spec):
+                    raise HubError(6, "Development update missing runtime, use install --dev with --build")
                 require(all((directory / path).exists() for path in spec["artifacts"]),
                         6, "Development update missing artifacts, use install --dev with --build")
         except OSError:

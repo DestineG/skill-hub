@@ -10,7 +10,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import config, fs_ops, git_ops
+from . import config, fs_ops, git_ops, runtime
 from .models import HOSTS, HubError, require
 from .paths import inside, resolve_command
 from .security import lint_bytes, lint_text
@@ -142,19 +142,25 @@ def prepared_source(paths, name, item, sha, dev, hosts):
     if dev is not None:
         source = dev_directory(dev, item, paths, hosts)
         tree_check(source, dev=True, lint=True)
+        if "runtime" in item["source"]:
+            # Check the original paths before copytree flattens development links.
+            runtime.inputs(source, item["source"]["runtime"])
         yield dev, source
         return
     with tempfile.TemporaryDirectory(prefix="shub-source-") as tmp:
         base = Path(tmp)
         source = checkout(base, item, sha)
+        if item["type"] == "skill" and "runtime" in item["source"]:
+            runtime.inputs(source, item["source"]["runtime"])
         if source != base and item["trust"] == "third_party" and item["type"] == "bundle":
             # Check launcher references to repository-local files before discarding siblings.
             read_manifest(source, name, item, base)
         yield base, source
 
 
-def populate(root, base, source, *, dev):
-    directory = root / source.relative_to(base)
+def populate(root, base, source, *, dev, target_subdir=None):
+    require(target_subdir in (None, "skill"), 5, "Invalid runtime layout")
+    directory = root / (source.relative_to(base) if target_subdir is None else target_subdir)
     if dev:
         shutil.copytree(source, directory, dirs_exist_ok=True, copy_function=_copy_dev_file,
                         ignore=lambda _, names: {name for name in names if dev_ignored(name)})
@@ -251,8 +257,19 @@ def snapshot(paths, name, item, directory, build_allowed, *, revision=None):
                     require(".." not in re.split(r"[/\\]", value), 5, "Unsafe command path")
             server["command"] = expand(server["command"], variables)
             server["args"] = [expand(arg, variables) for arg in server["args"]]
-    return {"skills": data["skills"], "mcp_servers": data["mcp_servers"],
-            "venv": build["venv"] if venv else None,
+    spec = {"skills": data["skills"], "mcp_servers": data["mcp_servers"],
+            "venv": build["venv"] if venv else None, "runtime": None,
             "manifest": src.get("manifest", "skill-bundle.toml") if item["type"] == "bundle" else None,
             "requires": data.get("requires", {}), "requires_cli": item.get("requires_cli", []),
             "artifacts": build.get("artifacts", [])}
+    if "runtime" in src:
+        require(item["type"] == "skill" and item["trust"] == "own", 5, "Invalid runtime owner")
+        rt, lock, timeout = runtime.inputs(directory, src["runtime"])
+        spec["runtime"] = rt
+        if build_allowed:
+            before = tree_check(directory, fingerprint=True, lint=True, link_root=directory)
+            spec["runtime_receipt_sha256"] = runtime.provision(
+                paths, revision, directory, rt, lock, timeout)
+            require(tree_check(directory, fingerprint=True, lint=True, link_root=directory) == before,
+                    5, "Runtime build modified the mounted skill")
+    return spec
