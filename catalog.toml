@@ -83,6 +83,86 @@ ref = "main"
 subpath = "video-summarizer"
 runtime = "skill-runtime.toml"
 
+[capabilities.team-architect]
+type = "skill"
+trust = "own"
+description = "Design multi-agent 1+3 teams, model pool bindings, review gates, and bounded deep loops."
+tags = ["workflow", "orchestration"]
+default_bootstrap = false
+
+[capabilities.team-architect.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "team-architect"
+
+[capabilities.handoff]
+type = "skill"
+trust = "own"
+description = "Distill and save session handoff checkpoints for cross-machine and cross-agent resume."
+tags = ["workflow", "session"]
+default_bootstrap = false
+
+[capabilities.handoff.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "handoff"
+
+[capabilities.gh-cli]
+type = "skill"
+trust = "own"
+description = "Operate GitHub repositories, PRs, issues, Actions CI, releases, and APIs via gh CLI."
+tags = ["git", "github"]
+default_bootstrap = false
+requires_cli = ["gh"]
+
+[capabilities.gh-cli.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "gh-cli"
+
+[capabilities.drawio]
+type = "skill"
+trust = "own"
+description = "Create, validate, repair, and export draw.io diagrams and flowcharts."
+tags = ["diagrams", "docs"]
+default_bootstrap = false
+
+[capabilities.drawio.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "drawio"
+
+[capabilities.proxy-monitor]
+type = "skill"
+trust = "own"
+description = "Benchmark and monitor local proxies for AI-coding reachability, IP drift, and tunnel stability."
+tags = ["network", "diagnostics"]
+default_bootstrap = false
+
+[capabilities.proxy-monitor.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "proxy-monitor"
+
+[capabilities.vm-isolated-env]
+type = "skill"
+trust = "own"
+description = "Operate the Windows + VMware dual-VM isolated desktop toolkit (iso.ps1)."
+tags = ["vm", "security"]
+default_bootstrap = false
+platforms = ["windows"]
+
+[capabilities.vm-isolated-env.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "vm-isolated-env"
+
 # Copy this template and replace the URL and name with your own.
 # [capabilities.my-bundle]
 # type = "bundle"
