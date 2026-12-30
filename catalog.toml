@@ -163,6 +163,21 @@ url = "https://github.com/DestineG/skills.git"
 ref = "main"
 subpath = "vm-isolated-env"
 
+[capabilities.wos-search]
+type = "bundle"
+trust = "own"
+description = "Search Web of Science through an authenticated Chrome session with a bundled MCP server."
+tags = ["research", "mcp"]
+default_bootstrap = false
+requires_cli = ["uv", "npx"]
+
+[capabilities.wos-search.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "wos-search"
+manifest = "skill-bundle.toml"
+
 # Copy this template and replace the URL and name with your own.
 # [capabilities.my-bundle]
 # type = "bundle"
