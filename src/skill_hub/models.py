@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 HOSTS = ("agy", "claude", "codex")
+PLATFORMS = ("windows", "linux", "macos")
 LABELS = {
     1: "INTERNAL", 2: "INVALID", 3: "CONFLICT", 4: "DIVERGED", 5: "SECURITY",
     6: "FAILED", 7: "HOST_ERROR", 8: "DOCTOR_FAILED", 9: "RECOVERY_REQUIRED",

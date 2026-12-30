@@ -90,6 +90,7 @@ runtime = "skill-runtime.toml"
 # description = "Example skill and MCP bundle"
 # tags = ["example"]
 # requires_cli = ["git"]
+# platforms = ["windows"] # optional list of windows | linux | macos; omit for all platforms
 #
 # [capabilities.my-bundle.source]
 # kind = "git"

@@ -53,7 +53,7 @@ Transaction atomicity is guaranteed per **`(unit, host)`** pair: a failure on on
   shub list
   shub list --host agy,claude,codex --json
   ```
-- Inspect available capabilities in `catalog.toml` alongside local install status (read-only):
+- Inspect available capabilities in `catalog.toml` alongside OS compatibility (`platforms`, `supported`) and local install status (read-only):
   ```bash
   shub catalog
   shub catalog --type bundle --tag core
@@ -113,7 +113,7 @@ Transaction atomicity is guaranteed per **`(unit, host)`** pair: a failure on on
   ```
 
 ### 6. Onboarding & Full Rollback (`bootstrap`, `revert`)
-- Guided machine bootstrap (without `--select`/`--all-default`, lists catalog guidance without mutating):
+- Guided machine bootstrap (without `--select`/`--all-default`, lists catalog guidance without mutating; capabilities restricted by `platforms` to another OS are skipped cleanly with `action: "skip"`):
   ```bash
   shub bootstrap
   shub bootstrap --select skill-hub,rules-manager --to agy,claude --dry-run

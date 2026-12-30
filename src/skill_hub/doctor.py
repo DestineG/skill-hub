@@ -107,9 +107,10 @@ def run(paths, data, unit=None, hosts=None, live=False, timeout=5):
         for host in owners:
             report.fail(HubError(8, f"Unresolved pending_cleanup {name}/{host} step remove_tree {key}"),
                         unit=name, host=host, step="remove_tree")
+    catalog_items = {}
     try:
         if paths.catalog_explicit or paths.catalog.exists():
-            config.catalog(paths.catalog)
+            catalog_items = config.catalog(paths.catalog)
     except HubError as exc:
         report.fail(HubError(8, str(exc)))
     if unit and unit not in data["units"]:
@@ -136,6 +137,9 @@ def run(paths, data, unit=None, hosts=None, live=False, timeout=5):
             binding = record["hosts"].get(host)
             if binding is None:
                 fail(name, host, "Unit not bound to host")
+                continue
+            if name in catalog_items and not config.supported(catalog_items[name]):
+                fail(name, host, "Unsupported platform; uninstall")
                 continue
             try:
                 inspect(paths, data, name, host, binding)

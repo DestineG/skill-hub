@@ -23,6 +23,7 @@ description = "Concise description"
 tags = ["core"]             # optional list[str]
 default_bootstrap = true    # optional bool, default false
 hosts = ["agy", "claude", "codex"]  # optional override of [defaults].hosts
+platforms = ["windows", "linux", "macos"]  # optional OS restriction; omit for all platforms
 requires_cli = ["git"]      # optional list[str], CLI names only (no args/shells)
 
 [capabilities.<id>.source]

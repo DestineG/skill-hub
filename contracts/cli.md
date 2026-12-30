@@ -14,9 +14,9 @@
 1. `list [--host agy,claude,codex]`
    - Lists ONLY capabilities present in `<hub_home>/state.json`, their type, mode (`installed`|`dev`), short commit, per-host status (`enabled`|`disabled`|`diverged`|`broken`).
 2. `catalog [--type skill|bundle] [--tag TAG]`
-   - Read-only listing of `catalog.toml` entries with local installed status.
+   - Read-only listing of `catalog.toml` entries with `platforms` (`null` for all), `supported` (`bool`), and local installed status.
 3. `install <name> [--to agy,claude,codex] [--dev LOCAL_PATH] [--build] [--dry-run]`
-   - Without `--to`: intersects capability's `hosts` with locally detected hosts (error if 0 detected). With `--to`: explicit hosts required.
+   - Rejects unsupported `platforms` immediately (exit `2`, before lock/recover/clone/preview, zero writes). Without `--to`: intersects capability's `hosts` with locally detected hosts (error if 0 detected). With `--to`: explicit hosts required.
    - `--dev LOCAL_PATH`: opt-in only, snapshots or links local path cleanly without modifying it, NEVER auto-builds unless `--build` is explicitly passed, NEVER deletes `LOCAL_PATH` on `uninstall`/`revert`.
    - Idempotent if identical binding is already cleanly installed and non-diverged.
 4. `uninstall <name> [--from agy,claude,codex] [--dry-run]`
@@ -27,14 +27,15 @@
 6. `disable <name> [--host agy,claude,codex]`
    - Unified across all 3 hosts: atomically removes Skill links AND unregisters MCP servers from host config, keeping `revisions/<rev_id>/` and sanitized `spec_snapshot` in `state.json` (`enabled -> disabled`).
 7. `update [<name> | --all] [--apply-third-party --confirm-sha <40hex>] [--dry-run]`
+   - Rejects units unsupported on the current OS (`exit 2`, prompting `uninstall`, zero clone; under `--all`, other units still update with `exit 12`).
    - `trust = "own"`: resolves latest commit on `ref` (or pinned `commit`), clones & builds into a NEW immutable `revisions/<new_rev_id>/`, atomically switches each `enabled` host (keeping old rev untouched on any host that fails!), then GCs unreferenced old revisions.
    - `trust = "third_party"`: fetches pinned SHA into temp/isolated cache, runs secret lint, prints `git diff --stat` + full diff without changing active mounts (exit 0). Only switches revision when explicitly invoked with `--apply-third-party --confirm-sha <40hex>`.
 8. `doctor [--unit <name>] [--host <h>] [--mcp-smoke] [--smoke-timeout 5]`
-   - Strictly read-only static checks: broken links, shadowing duplicates (including AGY `config/skills/` vs `skills.json`, Codex `~/.agents/skills/` vs `~/.codex/skills/`), `diverged` managed entries/blocks (including Claude structural `entry_sha256` per D-09), missing build artifacts, missing `requires_cli` binaries, missing `env_vars` (`var in os.environ` boolean check ONLY, NEVER print values!), secret lint, unresolved `pending_tx` or `pending_cleanup` (D-11).
+   - Strictly read-only static checks: unsupported `platforms` on installed units, broken links, shadowing duplicates (including AGY `config/skills/` vs `skills.json`, Codex `~/.agents/skills/` vs `~/.codex/skills/`), `diverged` managed entries/blocks (including Claude structural `entry_sha256` per D-09), missing build artifacts, missing `requires_cli` binaries, missing `env_vars` (`var in os.environ` boolean check ONLY, NEVER print values!), secret lint, unresolved `pending_tx` or `pending_cleanup` (D-11).
    - With `--mcp-smoke`: performs live MCP `initialize` (`2025-11-25`) -> `notifications/initialized` -> `tools/list` check on stdio (single-line JSON-RPC + stdin close + process tree kill on timeout) and Streamable HTTP (`POST`, accepts `application/json` & `text/event-stream`, sends negotiated version/session-id). Never invokes business tools during smoke; never prints raw auth headers.
 9. `bootstrap [--select a,b | --all-default] [--to agy,claude,codex] [--yes] [--dry-run]`
    - Without `--select`/`--all-default`: displays catalog items & exits cleanly with selection guidance (in non-interactive mode without `--yes`, previews plan without writing).
-   - With `--select` or `--all-default` + `--yes`: installs selected capabilities cleanly and runs `doctor` at the end.
+   - With `--select` or `--all-default` + `--yes`: installs selected capabilities cleanly (skipping entries whose `platforms` excludes the current OS with `action: "skip", reason: "unsupported_platform"` without aborting the batch) and runs `doctor` at the end.
 10. `revert [--yes] [--dry-run]`
     - Requires `--yes` (unless `--dry-run`; `--dry-run` NEVER recovers or writes). Order is strictly: `user_home check (exit 3) -> full read-only DIVERGED preflight across all managed targets and pending_tx targets (exit 4, ZERO writes, no lock creation/recover/save!) -> acquire lock & re-verify -> recover pending_tx -> uninstall all units -> mandatory GC of deferred_gc & pending_cleanup` (D-10, D-11, D-12).
     - Surgically removes `skill-hub` managed blocks/entries (preserving external user entries; restoring 0-byte empty file if `existed_empty=true` and no external entries remain; removing newly created files if `existed_before=false` and no external entries remain). If any managed revision dir cannot be removed, retain `state.json` with `pending_cleanup` and exit `9` (`RECOVERY_REQUIRED`); only delete `state.json` when ZERO residue remains.

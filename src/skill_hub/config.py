@@ -2,9 +2,10 @@
 
 import json
 import re
+import sys
 import tomllib
 
-from .models import HOSTS, HubError, require
+from .models import HOSTS, PLATFORMS, HubError, require
 from .paths import relative
 from .security import (ENV, SHA, binary, check_placeholders, check_static,
                        check_stdio, check_url, decode_source, identifier, lint_text, lint_tree)
@@ -53,6 +54,28 @@ def hosts(items):
     return items
 
 
+def platforms(items):
+    strings(items)
+    require(items and set(items) <= set(PLATFORMS) and len(set(items)) == len(items),
+            2, "Invalid platforms")
+    return items
+
+
+def current_platform():
+    if sys.platform == "win32":
+        return "windows"
+    if sys.platform.startswith("linux"):
+        return "linux"
+    if sys.platform == "darwin":
+        return "macos"
+    return None
+
+
+def supported(item):
+    allowed = item.get("platforms")
+    return allowed is None or current_platform() in allowed
+
+
 def schema(data):
     require(type(data["schema_version"]) is int and data["schema_version"] == 1)
 
@@ -67,12 +90,14 @@ def catalog(path):
     require(isinstance(data["capabilities"], dict))
     for name, item in data["capabilities"].items():
         identifier(name)
-        fields(item, "type trust description source", "tags default_bootstrap hosts requires_cli")
+        fields(item, "type trust description source", "tags default_bootstrap hosts requires_cli platforms")
         require(item["type"] in ("skill", "bundle") and item["trust"] in ("own", "third_party")
                 and isinstance(item["description"], str)
                 and isinstance(item.get("default_bootstrap", False), bool))
         strings(item.get("tags", []))
         strings(item.get("requires_cli", []), binary)
+        if "platforms" in item:
+            platforms(item["platforms"])
         hosts(item.setdefault("hosts", default_hosts))
         src = item["source"]
         fields(src, "kind url", "ref commit subpath " +

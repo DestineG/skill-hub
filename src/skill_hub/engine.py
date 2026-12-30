@@ -1,5 +1,6 @@
 """Command coordination. Each (unit, host) has a separate commit point."""
 
+import sys
 import tempfile
 from pathlib import Path
 
@@ -39,7 +40,8 @@ def browse(paths, data, kind=None, tag=None):
     items = config.catalog(paths.catalog)
     return Report(results=[
         dict(name=name, type=item["type"], description=item["description"],
-             tags=item.get("tags", []), installed=name in data["units"])
+             tags=item.get("tags", []), platforms=item.get("platforms"),
+             supported=config.supported(item), installed=name in data["units"])
         for name, item in items.items()
         if (not kind or item["type"] == kind) and (not tag or tag in item.get("tags", []))
     ])
@@ -305,6 +307,17 @@ class Engine:
             else:
                 names = select(items, [args.name])
             for name in names:
+                if name in items and not config.supported(items[name]):
+                    if cmd == "bootstrap":
+                        self.report.results.append(dict(
+                            unit=name, action="skip", reason="unsupported_platform",
+                            platform=config.current_platform(),
+                            platforms=items[name]["platforms"], preview=self.preview,
+                        ))
+                        continue
+                    msg = f"Unsupported platform; uninstall {name}" if cmd == "update" else f"Unsupported platform: {config.current_platform() or sys.platform}"
+                    self.report.fail(HubError(2, msg), unit=name)
+                    continue
                 # Never carry an unpublished revision into another unit's build.
                 if not self.preview and self.data["pending_cleanup"]:
                     state.collect(self.paths, self.data, cmd)
@@ -336,9 +349,15 @@ def run(paths, args):
     if cmd == "install":
         recovering = (data["pending_tx"] is not None or data.get("pending_mount_cleanup")
                       or bool(data["pending_cleanup"] or data["deferred_gc"]))
+        items = config.catalog(paths.catalog) if (paths.catalog.exists() or not recovering) else None
+        if items is not None and args.name in items and not config.supported(items[args.name]):
+            allowed = ", ".join(items[args.name]["platforms"])
+            plat = config.current_platform() or sys.platform
+            raise HubError(2, f"Unsupported platform: {plat} (capability supports {allowed})")
         targets = args.to
         if not targets and (args.dev is not None or not recovering):
-            items = config.catalog(paths.catalog)
+            if items is None:
+                items = config.catalog(paths.catalog)
             require(args.name in items, 2, "Unknown or unavailable target")
             targets = install_targets(paths, items[args.name], None)
         if args.dev is not None:
