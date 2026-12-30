@@ -119,6 +119,7 @@ Transaction atomicity is guaranteed per **`(unit, host)`** pair: a failure on on
   shub bootstrap --select skill-hub,rules-manager --to agy,claude --dry-run
   shub bootstrap --all-default --to agy,claude,codex --yes
   ```
+- **Post-bootstrap discovery (read-only)**: After `bootstrap --yes` and `doctor` succeed, proactively present (1) any remaining uninstalled opt-in capabilities from `shub catalog` and (2) when `rules-manager` is installed, its read-only `rulesctl.py list` preset table (global + project presets with token budgets and characteristics) so the user discovers available presets without having to ask; wait for explicit confirmation before installing opt-in units or applying any preset.
 - Full zero-residue rollback: strictly runs `user_home` binding check (exit `3`) -> full read-only `DIVERGED` preflight across all managed and `pending_tx` targets (exit `4`, zero writes, no lock creation/recovery) -> lock & re-verify -> recover `pending_tx` -> uninstall all units -> mandatory GC of `deferred_gc` & `pending_cleanup` (exit `9` if any managed directory stays locked; deletes `state.json` only when zero residue remains):
   ```bash
   shub revert --dry-run

@@ -192,6 +192,11 @@ shub doctor --json
 ```
 If any bundle fails `doctor` with `Required variable missing: <NAME>`, set that variable in your shell profile or secret manager externally — never store credentials in `catalog.toml` or `skill-bundle.toml` — and re-run `shub doctor`.
 
+### Step 6: Post-Bootstrap Guided Discovery (Read-Only Menus for the User)
+After `bootstrap` and `doctor` succeed, proactively surface both opt-in menus so the user never has to remember what exists or inspect source files:
+1. **Opt-in catalog capabilities**: Show any not-yet-installed capabilities from `shub catalog` (e.g., `intake-router`, `verify`, `repo-docs`) with their descriptions and ask whether the user wants to install any of them now.
+2. **Selectable rule presets (when `rules-manager` is installed)**: Run `rules-manager`'s read-only `rulesctl.py list` and present all available **global** and **project** rule presets (`id`, `scope`, `token_estimate`, summary, characteristics) so the user immediately knows they can pick a preset. **Never** auto-apply a rule preset or install opt-in capabilities without explicit user confirmation.
+
 ### Optional: Local Development Mode (`--dev`)
 To test a local Skill or Bundle repository without committing or pushing:
 ```bash
