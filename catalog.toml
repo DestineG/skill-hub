@@ -29,6 +29,45 @@ url = "https://github.com/DestineG/skills.git"
 ref = "main"
 subpath = "rules-manager"
 
+[capabilities.intake-router]
+type = "skill"
+trust = "own"
+description = "Triage external AI workflows, videos, threads, repos, or ideas into a 30-second anti-bloat proposal."
+tags = ["workflow", "intake"]
+default_bootstrap = false
+
+[capabilities.intake-router.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "intake-router"
+
+[capabilities.verify]
+type = "skill"
+trust = "own"
+description = "Prove code changes work with recorded verification checks, adversarial inputs, and behavior comparison."
+tags = ["workflow", "verification"]
+default_bootstrap = false
+
+[capabilities.verify.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "verify"
+
+[capabilities.repo-docs]
+type = "skill"
+trust = "own"
+description = "Initialize, drift-check, and refresh repository docs and verify config with evidence anchors."
+tags = ["workflow", "docs"]
+default_bootstrap = false
+
+[capabilities.repo-docs.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "repo-docs"
+
 # Copy this template and replace the URL and name with your own.
 # [capabilities.my-bundle]
 # type = "bundle"
