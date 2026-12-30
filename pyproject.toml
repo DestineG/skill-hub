@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skill-hub"
+version = "0.1.0"
+description = "Manage skills and MCP servers across AGY, Claude and Codex"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+skill-hub = "skill_hub.cli:main"
+shub = "skill_hub.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.data-files]
+"share/skill-hub" = ["catalog.toml"]

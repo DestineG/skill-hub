@@ -1,0 +1,21 @@
+schema_version = 1
+name = "fixture-stdio-bundle"
+version = "0.1.0"
+description = "Self-contained stdio MCP bundle fixture for skill-hub automated E2E verification."
+
+[build]
+workdir = "."
+timeout_sec = 60
+steps = [["${PYTHON}", "build.py"]]
+artifacts = ["dist/server.py"]
+
+[[skills]]
+name = "fixture-stdio"
+path = "skills/fixture-stdio"
+
+[[mcp_servers]]
+name = "echo"
+transport = "stdio"
+command = "${PYTHON}"
+args = ["${INSTALL_DIR}/dist/server.py"]
+smoke_expect_tool = "ping"

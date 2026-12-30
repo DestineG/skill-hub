@@ -1,0 +1,14 @@
+schema_version = 1
+name = "fixture-http-bundle"
+version = "0.1.0"
+description = "Self-contained Streamable HTTP MCP bundle fixture for skill-hub automated E2E verification."
+
+[[skills]]
+name = "fixture-http"
+path = "skills/fixture-http"
+
+[[mcp_servers]]
+name = "web"
+transport = "http"
+url = "http://127.0.0.1:18765/mcp"
+smoke_expect_tool = "ping"

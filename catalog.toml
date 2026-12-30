@@ -1,0 +1,45 @@
+schema_version = 1
+
+[defaults]
+hosts = ["agy", "claude", "codex"]
+
+[capabilities.skill-hub]
+type = "skill"
+trust = "own"
+description = "Manage cross-host skills and MCP servers with the skill-hub CLI."
+tags = ["core"]
+default_bootstrap = true
+
+[capabilities.skill-hub.source]
+kind = "git"
+url = "https://github.com/DestineG/skill-hub.git"
+ref = "main"
+subpath = "skills/skill-hub"
+
+[capabilities.rules-manager]
+type = "skill"
+trust = "own"
+description = "Manage shared rules for coding assistants."
+tags = ["core"]
+default_bootstrap = true
+
+[capabilities.rules-manager.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "rules-manager"
+
+# Copy this template and replace the URL and name with your own.
+# [capabilities.my-bundle]
+# type = "bundle"
+# trust = "own"
+# description = "Example skill and MCP bundle"
+# tags = ["example"]
+# requires_cli = ["git"]
+#
+# [capabilities.my-bundle.source]
+# kind = "git"
+# url = "https://example.org/team/my-bundle.git"
+# ref = "main"
+# manifest = "skill-bundle.toml"
+# For third_party, replace ref with commit = "<40 lowercase hex digits>".

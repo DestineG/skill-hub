@@ -1,0 +1,43 @@
+schema_version = 1
+
+[defaults]
+hosts = ["agy", "claude", "codex"]
+
+[capabilities.fixture-skill]
+type = "skill"
+trust = "own"
+description = "Minimal standalone skill fixture for skill-hub automated E2E verification."
+tags = ["fixture", "test", "skill"]
+default_bootstrap = true
+
+[capabilities.fixture-skill.source]
+kind = "git"
+url = "file:///__FIXTURE_SKILL_REPO__"
+ref = "main"
+skill_name = "fixture-skill"
+
+[capabilities.fixture-stdio-bundle]
+type = "bundle"
+trust = "own"
+description = "Self-contained stdio MCP bundle fixture for skill-hub automated E2E verification."
+tags = ["fixture", "test", "bundle", "stdio"]
+default_bootstrap = true
+
+[capabilities.fixture-stdio-bundle.source]
+kind = "git"
+url = "file:///__FIXTURE_STDIO_REPO__"
+ref = "main"
+manifest = "skill-bundle.toml"
+
+[capabilities.fixture-http-bundle]
+type = "bundle"
+trust = "own"
+description = "Self-contained Streamable HTTP MCP bundle fixture for skill-hub automated E2E verification."
+tags = ["fixture", "test", "bundle", "http"]
+default_bootstrap = false
+
+[capabilities.fixture-http-bundle.source]
+kind = "git"
+url = "file:///__FIXTURE_HTTP_REPO__"
+ref = "main"
+manifest = "skill-bundle.toml"
