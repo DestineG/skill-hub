@@ -178,6 +178,60 @@ ref = "main"
 subpath = "wos-search"
 manifest = "skill-bundle.toml"
 
+[capabilities.agy-token-stats]
+type = "skill"
+trust = "own"
+description = "Analyze local Antigravity token usage from conversation transcripts by window and model group."
+tags = ["analytics", "antigravity"]
+default_bootstrap = false
+
+[capabilities.agy-token-stats.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "agy-token-stats"
+
+[capabilities.ml-orch-v2]
+type = "skill"
+trust = "own"
+description = "Plan, submit, queue, monitor, resume, and release grant-scoped ML jobs and DAGs via ml-orch-v2."
+tags = ["ml", "orchestration"]
+default_bootstrap = false
+
+[capabilities.ml-orch-v2.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "ml-orch-v2"
+
+[capabilities.strata-helper]
+type = "skill"
+trust = "own"
+description = "Offload long-context reading, log analysis, batch generation, and code review to a Strata LLM service."
+tags = ["llm", "helper"]
+default_bootstrap = false
+
+[capabilities.strata-helper.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "strata-helper"
+
+[capabilities.gcp-iso-tunnel]
+type = "skill"
+trust = "own"
+description = "Provision, migrate, audit, export proxy configs, and tear down minimal GCP iso-tunnel VPS instances."
+tags = ["gcp", "network", "security"]
+default_bootstrap = false
+requires_cli = ["gcloud"]
+platforms = ["windows"]
+
+[capabilities.gcp-iso-tunnel.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "gcp-iso-tunnel"
+
 # Copy this template and replace the URL and name with your own.
 # [capabilities.my-bundle]
 # type = "bundle"
