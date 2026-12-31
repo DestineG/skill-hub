@@ -232,6 +232,21 @@ url = "https://github.com/DestineG/skills.git"
 ref = "main"
 subpath = "gcp-iso-tunnel"
 
+[capabilities.ms-relay]
+type = "skill"
+trust = "own"
+description = "Run verified, resumable ModelScope (.cn/.ai) dataset transfers using an isolated runtime."
+tags = ["transfer", "modelscope", "ml"]
+default_bootstrap = false
+requires_cli = ["uv"]
+
+[capabilities.ms-relay.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "ms-relay"
+runtime = "skill-runtime.toml"
+
 # Copy this template and replace the URL and name with your own.
 # [capabilities.my-bundle]
 # type = "bundle"
