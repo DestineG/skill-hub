@@ -197,12 +197,13 @@ trust = "own"
 description = "Plan, submit, queue, monitor, resume, and release grant-scoped ML jobs and DAGs via ml-orch-v2."
 tags = ["ml", "orchestration"]
 default_bootstrap = false
+requires_cli = ["ml-orch-v2"]
 
 [capabilities.ml-orch-v2.source]
 kind = "git"
-url = "https://github.com/DestineG/skills.git"
+url = "https://github.com/DestineG/ml-orchestrator-v2.git"
 ref = "main"
-subpath = "ml-orch-v2"
+subpath = "skills/ml-orch-v2"
 
 [capabilities.strata-helper]
 type = "skill"
