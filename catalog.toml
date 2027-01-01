@@ -262,6 +262,22 @@ commit = "ba489f75ab227cf5557dece08189c00e46a0d2dc" # v1.11.0
 subpath = ".claude/skills/sagnex"
 manifest = "skill-bundle.toml"
 
+[capabilities.slip]
+type = "bundle"
+trust = "own"
+description = "Read and edit local Slip desktop sticky notes through its native Windows MCP server."
+tags = ["notes", "desktop", "mcp"]
+default_bootstrap = false
+platforms = ["windows"]
+requires_cli = []
+
+[capabilities.slip.source]
+kind = "git"
+url = "https://github.com/DestineG/Slip.git"
+commit = "41f57fd4d8cf1d0f90899d7fd1ba6057192352a5" # v0.2.0
+subpath = "bundles/slip"
+manifest = "skill-bundle.toml"
+
 # Copy this template and replace the URL and name with your own.
 # [capabilities.my-bundle]
 # type = "bundle"
