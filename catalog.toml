@@ -250,17 +250,15 @@ runtime = "skill-runtime.toml"
 
 [capabilities.sagnex]
 type = "bundle"
-trust = "third_party"
+trust = "own"
 description = "Read and update a personal plan in a self-hosted Sagnex through its skill and MCP server."
 tags = ["planning", "mcp"]
 default_bootstrap = false
-requires_cli = ["sagnex-mcp"]
-platforms = ["linux", "macos"]
 
 [capabilities.sagnex.source]
 kind = "git"
 url = "https://github.com/hifunnie/sagnex-next.git"
-commit = "f660af70eebee22c7eeee51af0605652662c3bde" # v1.9.0
+commit = "ce208dbde10b5bd708cb0ce3faf6641380dca422" # v1.10.0
 subpath = ".claude/skills/sagnex"
 manifest = "skill-bundle.toml"
 
