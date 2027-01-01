@@ -604,6 +604,12 @@ raise SystemExit(cli.main())
         key = previous.relative_to(self.paths.installed).as_posix()
         skill(self.repo, body="new version")
         publish(self.repo)
+        # The first update keeps this revision as the previous version. The next one releases it.
+        self.invoke("update", "demo")
+        self.assertEqual(self.data()["deferred_gc"], [])
+        self.assertTrue(previous.exists())
+        skill(self.repo, body="newer version")
+        publish(self.repo)
         with (previous / "SKILL.md").open("rb"):
             for command in (("update", "demo"), ("install", "demo", "--to", "codex"),
                             ("disable", "demo"), ("enable", "demo"),
