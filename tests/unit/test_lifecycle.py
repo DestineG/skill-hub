@@ -349,6 +349,10 @@ class Lifecycle(Sandbox):
         self.assertIn("marker-two", (self.paths.skills("agy") / "demo/SKILL.md").read_text())
         self.invoke("doctor")
         self.invoke("uninstall", "demo", "--from", "codex")
+        # The updated host still keeps this revision as its previous version.
+        self.assertEqual(self.binding()["previous"]["rev_id"], old["rev_id"])
+        self.assertTrue(Path(old["install_dir"]).exists())
+        self.invoke("uninstall", "demo", "--from", "agy")
         self.assertFalse(Path(old["install_dir"]).exists())
         self.invoke("revert", "--yes")
 

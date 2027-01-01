@@ -177,6 +177,26 @@ def validate_binding(paths, unit, host, binding, *, bundle):
         raise HubError(4, f"Changed skill or MCP binding for {unit}/{host}") from None
 
 
+def _validate_previous(paths, unit, binding):
+    """Check only what cleanup relies on. Rollback inspects the rest before switching."""
+    require(type(binding.get("rolled_back", False)) is bool, 1, "Invalid host binding")
+    previous = binding.get("previous")
+    if previous is None:
+        require(not binding.get("rolled_back"), 1, "Invalid host binding")
+        return
+    require("previous" not in previous and REVISION.fullmatch(previous["rev_id"])
+            and isinstance(previous["source"], dict), 1, "Invalid previous binding")
+    directory = Path(previous["install_dir"])
+    require(directory.is_relative_to(paths.revisions(unit) / previous["rev_id"])
+            and ".." not in directory.parts, 5, "Unsafe revision path")
+
+
+def keep_previous(binding, replaced):
+    """Retain the version being replaced, and never more than one."""
+    previous = {k: v for k, v in replaced.items() if k not in ("previous", "rolled_back")}
+    return dict(binding, previous=previous)
+
+
 def load(paths, *, mutation=False):
     fs_ops.check_path(paths.hub)
     fs_ops.plain(paths.hub, paths.ledger)
@@ -207,6 +227,7 @@ def load(paths, *, mutation=False):
                 if "source" not in b:
                     b["source"] = _legacy_source(record, b, directory.relative_to(root))
                 require(isinstance(b["source"], dict), 1, "Invalid binding source")
+                _validate_previous(paths, unit, b)
                 if mutation:
                     validate_binding(paths, unit, host, b, bundle=record["type"] == "bundle")
                     if host == "claude":
@@ -272,8 +293,10 @@ def revision_hosts(data):
     owners = {}
     for unit, record in data["units"].items():
         for host, binding in record["hosts"].items():
-            key = f"{unit}/revisions/{binding['rev_id']}"
-            owners.setdefault(key, []).append(host)
+            for kept in (binding, binding.get("previous")):
+                if kept:
+                    key = f"{unit}/revisions/{kept['rev_id']}"
+                    owners.setdefault(key, []).append(host)
     return owners
 
 

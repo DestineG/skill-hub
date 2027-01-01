@@ -1,5 +1,6 @@
 """Command coordination. Each (unit, host) has a separate commit point."""
 
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -31,6 +32,9 @@ def listing(paths, data, hosts):
             if not hosts or host in hosts:
                 view[host] = dict(status=doctor.status(paths, data, name, host, binding),
                                   commit=(binding["resolved_commit"] or "")[:12] or None)
+                if "previous" in binding:
+                    view[host].update(previous=binding["previous"]["resolved_commit"][:12],
+                                      rolled_back=binding.get("rolled_back", False))
         if view:
             report.results.append(dict(name=name, type=record["type"], mode=record["mode"], hosts=view))
     return report
@@ -55,9 +59,13 @@ class Engine:
         self.preview = preview
         self.report = Report()
         self.targets = set()
+        self.scratch = None
+        self.latest = {}
+        self.checkouts = {}
 
-    def result(self, unit, host, action):
-        self.report.results.append(dict(unit=unit, host=host, action=action, preview=self.preview))
+    def result(self, unit, host, action, **details):
+        self.report.results.append(dict(unit=unit, host=host, action=action, preview=self.preview,
+                                        **details))
         self.report.successes += 1
 
     def attempt(self, fn, unit, host=None):
@@ -68,6 +76,102 @@ class Engine:
                 raise
             error = exc if isinstance(exc, HubError) else HubError(1, "Filesystem operation failed")
             self.report.fail(error, unit=unit, **({"host": host} if host else {}))
+
+    def resolve(self, source):
+        """Ask each repository for a reference once per command."""
+        key = source["url"], source.get("ref"), source.get("commit")
+        if key not in self.latest:
+            self.latest[key] = git_ops.resolve(source)
+        return self.latest[key]
+
+    def checkout(self, source, sha):
+        """Share one temporary download between units of the same repository."""
+        key = source["url"], sha
+        if key not in self.checkouts:
+            if self.scratch is None:
+                self.scratch = tempfile.TemporaryDirectory(prefix="shub-compare-")
+            folder = Path(self.scratch.name) / str(len(self.checkouts))
+            folder.mkdir()
+            git_ops.checkout(source, sha, folder)
+            self.checkouts[key] = folder
+        return self.checkouts[key]
+
+    def intact(self, unit, host, record, source):
+        binding = record["hosts"][host]
+        directory = Path(binding["install_dir"])
+        try:
+            doctor.inspect(self.paths, self.data, unit, host, binding)
+            doctor.check_revision(self.paths.revisions(unit) / binding["rev_id"], directory,
+                                  unit, record, binding, full=True)
+            # A build may rewrite its own sources.
+            return builder.same_files(source, directory,
+                                      contents=not binding["spec_snapshot"]["artifacts"])
+        except HubError as exc:
+            if exc.code in (3, 4, 7):
+                raise
+            return False
+        except OSError:
+            return False
+
+    def compare(self, unit, item, record, targets):
+        """Find the hosts that need an own update, and describe what changes for each."""
+        source = item["source"]
+        sha = self.resolve(source)
+        confirmed = None if self.args.apply_third_party else self.args.confirm_sha
+        require(confirmed in (None, sha), 5,
+                "Source changed since it was reviewed, run update --dry-run again")
+        folder = self.checkout(source, sha)
+        directory = builder.selected(folder, item)
+        after = dict(source, commit=sha)
+        compared = {}
+
+        def changes(binding):
+            before = dict(binding["source"], commit=binding["resolved_commit"])
+            key = json.dumps(before, sort_keys=True)
+            if key not in compared:
+                compared[key] = git_ops.compare(folder, before, after) or {
+                    "from": before["commit"], "to": sha, "diff": "",
+                    "stat": "Cannot compare, the installed commit is no longer available\n"}
+            return compared[key]
+
+        def check(host):
+            binding = record["hosts"][host]
+            if binding.get("rolled_back"):
+                # Unrelated commits in the repository do not fix the rejected version.
+                rejected = changes(binding["previous"])
+                if not rejected["stat"]:
+                    self.result(unit, host, "held",
+                                reason="Rolled back from this version, waiting for a newer one")
+                    return
+            change = changes(binding)
+            same = not change["stat"] and binding["source"] == source
+            if same and binding["spec_snapshot"]["requires_cli"] != item.get("requires_cli", []):
+                change = dict(change, stat="requires_cli changed in the catalog\n")
+            elif same and self.intact(unit, host, record, directory):
+                self.result(unit, host, "unchanged")
+                return
+            elif same:
+                repaired.add(host)
+            pending[host] = change
+
+        pending, repaired = {}, set()
+        for host in targets:
+            self.attempt(lambda: check(host), unit, host)
+        if pending and self.preview:
+            # Report a version that could not be installed, without building it.
+            builder.snapshot(self.paths, unit, item, directory, False, revision=folder)
+        return sha, pending, repaired
+
+    def describe(self, unit, changes):
+        """Show each distinct change once. Only a preview includes the full text."""
+        shown = []
+        for change in changes:
+            if change["stat"] and change not in shown:
+                shown.append(change)
+                row = dict(unit=unit, **change)
+                if not self.preview:
+                    row.pop("diff")
+                self.report.results.append(row)
 
     def project(self, unit, host, record, binding, action):
         client = adapter(self.paths, self.data, unit, host)
@@ -86,7 +190,7 @@ class Engine:
                         5, "Invalid unbuilt runtime revision")
                 runtime.check_inputs(directory, spec["runtime"])
                 builder.tree_check(directory, lint=True, link_root=directory)
-            elif action == "enable":
+            elif action in ("enable", "rollback"):
                 doctor.check_revision(revision, directory, unit, record, binding, full=True)
             elif spec.get("runtime"):
                 runtime.check(revision, directory, record, binding)
@@ -109,6 +213,38 @@ class Engine:
             if command in ("enable", "disable"):
                 binding = dict(record["hosts"][host], status=command + "d")
             self.attempt(lambda: self.project(unit, host, record, binding, command), unit, host)
+
+    def rollback(self, unit, hosts):
+        record = self.data["units"].get(unit)
+        require(record, 2, "Unit not installed")
+        selected = select(record["hosts"], hosts)
+        available = [h for h in selected if "previous" in record["hosts"][h]]
+        require(available and (not hosts or available == selected), 2,
+                "No previous version is kept for this unit and host")
+
+        def switch(host):
+            current = record["hosts"][host]
+            previous = current["previous"]
+            binding = state.keep_previous(dict(previous, status=current["status"]), current)
+            if not current.get("rolled_back"):
+                binding["rolled_back"] = True
+            bundle = record["type"] == "bundle"
+            state.validate_binding(self.paths, unit, host, binding, bundle=bundle)
+            if binding["status"] == "disabled":
+                # Nothing is mounted, but never make an unusable version current.
+                doctor.check_skills(Path(binding["install_dir"]), binding["spec_snapshot"])
+                doctor.check_revision(self.paths.revisions(unit) / binding["rev_id"],
+                                      Path(binding["install_dir"]), unit, record, binding, full=True)
+            self.project(unit, host, record, binding, "rollback")
+            self.report.results[-1].update({"from": current["resolved_commit"],
+                                            "to": previous["resolved_commit"]})
+
+        for host in selected:
+            self.targets.add(host)
+            if host in available:
+                self.attempt(lambda: switch(host), unit, host)
+            else:
+                self.result(unit, host, "skip", reason="No previous version is kept")
 
     def preflight_revert(self):
         self.report.revert_preflight = True
@@ -225,6 +361,12 @@ class Engine:
             return
         if not targets:
             return
+        sha, changes, repaired = None, {}, set()
+        if update and not dev and item["trust"] == "own":
+            sha, changes, repaired = self.compare(unit, item, old, targets)
+            targets = list(changes)
+            if not targets:
+                return
 
         source_dir = builder.dev_directory(dev, item, self.paths, targets) if dev else None
         build = not dev or getattr(args, "build", False)
@@ -254,10 +396,23 @@ class Engine:
             return
         action = "update" if update else "install"
         if self.preview:
+            review = False
             for host in targets:
+                binding = old["hosts"][host] if update else None
+                if update and item["trust"] == "third_party" and not args.apply_third_party:
+                    if (binding["source"] == item["source"]
+                            and binding["resolved_commit"] == item["source"]["commit"]):
+                        self.result(unit, host, "unchanged")
+                        continue
+                    review = True
                 self.result(unit, host, action)
+            self.describe(unit, changes.values())
+            if review:
+                self.report.results.append(dict(
+                    unit=unit, guidance=f"Use update {unit} to review this third-party change."))
             return
-        sha = None if dev else git_ops.resolve(item["source"])
+        if not dev and sha is None:
+            sha = git_ops.resolve(item["source"])
         try:
             with builder.prepared_source(self.paths, unit, item, sha, dev, targets) as (base, source):
                 root = state.stage(self.paths, self.data, unit, sha, targets)
@@ -285,16 +440,36 @@ class Engine:
             binding = client.bind(directory, root.name, sha, spec, item["source"])
             if dev:
                 binding["dev_digest"] = fingerprint
+            current = old["hosts"].get(host) if old else None
+            if current and not dev:
+                same = current["resolved_commit"] == sha and current["source"] == item["source"]
+                if not same and host not in repaired:
+                    binding = state.keep_previous(binding, current)
+                else:
+                    # A damaged copy is no use as the version to return to.
+                    binding.update({k: current[k] for k in ("previous", "rolled_back") if k in current})
             self.project(unit, host, record, binding, action)
 
         for host in targets:
             self.attempt(lambda: switch(host), unit, host)
+        switched = self.data["units"].get(unit, {}).get("hosts", {})
+        self.describe(unit, [changes[h] for h in targets if h in changes
+                             and switched[h]["rev_id"] == root.name])
 
     def execute(self):
+        try:
+            return self.dispatch()
+        finally:
+            if self.scratch is not None:
+                self.scratch.cleanup()
+
+    def dispatch(self):
         args = self.args
         cmd = args.command
         if cmd == "revert":
             self.revert()
+        elif cmd == "rollback":
+            self.rollback(args.name, args.host)
         elif cmd in ("disable", "enable", "uninstall"):
             self.change(args.name, args.host, cmd)
         else:
@@ -373,8 +548,11 @@ def run(paths, args):
     if cmd == "update":
         require(bool(args.name) != args.all, 2, "Choose one unit or --all")
     if cmd in ("install", "update"):
-        if args.confirm_sha is not None:
-            require(args.apply_third_party, 2, "--confirm-sha requires --apply-third-party")
+        if args.confirm_sha is not None and not args.apply_third_party:
+            record = data["units"].get(args.name) if cmd == "update" else None
+            require(record and record["trust"] == "own" and record["mode"] != "dev", 2,
+                    "--confirm-sha requires --apply-third-party or an installed own unit")
+            require(SHA.fullmatch(args.confirm_sha), 2, "--confirm-sha requires a full SHA")
         if args.apply_third_party:
             require(args.confirm_sha is not None and SHA.fullmatch(args.confirm_sha),
                     5, "Third-party apply requires a full SHA")

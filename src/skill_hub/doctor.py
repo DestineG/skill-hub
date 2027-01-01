@@ -9,6 +9,13 @@ from .models import HubError, Report, require
 from .paths import inside, resolve_command
 
 
+def check_skills(directory, spec):
+    for skill in spec["skills"]:
+        folder = inside(directory, skill["path"])
+        inside(directory, (folder / "SKILL.md").relative_to(directory).as_posix())
+        config.check_skill(folder, skill["name"])
+
+
 def inspect(paths, data, unit, host, binding):
     require(state.home_matches(paths, data), 4, "Ledger is bound to a different user home")
     state.validate_binding(paths, unit, host, binding, bundle=data["units"][unit]["type"] == "bundle")
@@ -25,10 +32,7 @@ def inspect(paths, data, unit, host, binding):
         client.entries(binding)
         if host == "agy":
             client.check_mounts()
-        for skill in spec["skills"]:
-            folder = inside(directory, skill["path"])
-            inside(directory, (folder / "SKILL.md").relative_to(directory).as_posix())
-            config.check_skill(folder, skill["name"])
+        check_skills(directory, spec)
     for path in spec["artifacts"]:
         require(inside(directory, path).exists(), 8, f"Missing build artifact {path}")
     if spec.get("runtime"):

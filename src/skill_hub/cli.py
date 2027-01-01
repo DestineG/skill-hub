@@ -90,6 +90,7 @@ def parser(*, as_json=False):
     p = sub("update", "dry-run", "apply-third-party", "all")
     p.add_argument("name", nargs="?", type=identifier)
     p.add_argument("--confirm-sha")
+    sub("rollback", "name", "host", "dry-run")
     p = sub("doctor", "host", "mcp-smoke")
     p.add_argument("--unit", type=identifier)
     p.add_argument("--smoke-timeout", type=timeout, default=5)
@@ -153,9 +154,11 @@ def main(argv=None):
                               results=results, errors=report.errors), ensure_ascii=True))
     else:
         for row in report.results:
-            if "diff" in row:
+            if "stat" in row:
                 _print(row["unit"], row["from"], "->", row["to"])
-                _print(row["stat"] + row["diff"], end="")
+                _print(row["stat"] + row.get("diff", ""), end="")
+                if "withheld" in row:
+                    _print(row["withheld"])
             else:
                 _print("  ".join(f"{k}={v}" for k, v in row.items()))
         for error in report.errors:

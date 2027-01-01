@@ -111,7 +111,9 @@ smoke_expect_tool = "ping"  # optional expected tool name for doctor --mcp-smoke
           "resolved_commit": "<40hex or null>",
           "spec_snapshot": {},
           "skills": [{"name": "...", "link_path": "...", "target_path": "..."}],
-          "mcp_servers": [{"id": "shub-<unit>--<name>", "transport": "stdio|http", "entry_sha256": "<sha256>"}]
+          "mcp_servers": [{"id": "shub-<unit>--<name>", "transport": "stdio|http", "entry_sha256": "<sha256>"}],
+          "previous": {},
+          "rolled_back": false
         }
       }
     }
@@ -122,6 +124,7 @@ smoke_expect_tool = "ping"  # optional expected tool name for doctor --mcp-smoke
 }
 ```
 - **Ledger `user_home` binding (D-12)**: Whenever `units`, `host_baselines`, `pending_tx`, `deferred_gc`, or `pending_cleanup` is non-empty, `user_home` MUST hold the canonical resolved user home path. Any mutating command invoked with a different resolved `user_home` MUST fail immediately with exit code `3` (`CONFLICT`) and ZERO writes. Binding is cleared only when the ledger is fully emptied on `revert`.
+- **Previous version**: `previous` is optional and holds the replaced host binding, without its own `previous` or `rolled_back`. `rolled_back` is optional and true only after `rollback` left the version in `previous`. Both revisions count as referenced. `dev` bindings never have either field. Older hub versions ignore both fields. An update or uninstall with such a version can leave the previous revision directory behind.
 - **Deferred GC & mandatory cleanup (D-11)**: `deferred_gc` and `pending_cleanup` hold relative paths inside `<hub_home>/installed/`. Only `update` may defer revision GC into `deferred_gc` (retried on later mutations). If `uninstall` or `revert` cannot remove a managed revision dir (e.g. Windows file lock), it MUST persist `pending_cleanup`, retain `state.json`, and exit `9` (`RECOVERY_REQUIRED`).
 - **0-byte host file handling**: Host JSON (`skills.json`, `mcp_config.json`) and TOML (`config.toml`) files that exist with 0 bytes or ANY whitespace-only content (including `\r`, `\n`, `\t`, space) MUST be treated as valid empty configs (`existed_before=true, existed_empty=true`), NEVER as corrupt! On `revert`, if no external entries exist and `existed_empty=true`, restore the exact 0-byte file!
 - **NEVER backup or write `~/.claude.json` (D-09)**: For external servers in `~/.claude.json`, inspect `mcpServers` keys ONLY for collision detection. For `state.json`-owned exact IDs (`shub-<unit>--<name>`), read-only compute `entry_sha256` from canonical JSON of non-secret fields ONLY (`type`, `command`, `args`, `url`, sorted `env` key names — NEVER read, hash, log, or print env values or headers!). Missing or mismatched `entry_sha256` is `DIVERGED` (exit `4` on mutations, FAIL exit `8` on `doctor`). Writes go exclusively through `claude mcp add-json -s user <id> -` (stdin) and `claude mcp remove -s user <id>`.

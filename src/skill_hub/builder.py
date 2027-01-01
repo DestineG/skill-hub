@@ -123,8 +123,13 @@ def dev_directory(dev, item, paths, hosts=HOSTS):
 
 
 def checkout(root, item, sha):
+    git_ops.checkout(item["source"], sha, root)
+    return selected(root, item)
+
+
+def selected(root, item):
+    """Check and return the unit's own subtree of an existing checkout."""
     src = item["source"]
-    git_ops.checkout(src, sha, root)
     directory = inside(root, src.get("subpath", "."))
     fs_ops.plain(root, directory)
     require(all(part.casefold() != ".git" for part in directory.relative_to(root).parts),
@@ -156,6 +161,18 @@ def prepared_source(paths, name, item, sha, dev, hosts):
             # Check launcher references to repository-local files before discarding siblings.
             read_manifest(source, name, item, base)
         yield base, source
+
+
+def same_files(source, directory, *, contents):
+    """Whether every source file is still installed. Files added at run time are fine."""
+    for path in source.rglob("*"):
+        rel = path.relative_to(source)
+        if rel.parts[0].casefold() == ".git" or path.is_dir():
+            continue
+        target = directory / rel
+        if not target.is_file() or (contents and target.read_bytes() != path.read_bytes()):
+            return False
+    return True
 
 
 def populate(root, base, source, *, dev, target_subdir=None):

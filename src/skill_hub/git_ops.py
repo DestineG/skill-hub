@@ -106,7 +106,7 @@ def _mount_changes(directory, before, after, bundle):
         yield empty, after["commit"], sorted(new - old)
 
 
-def review(directory, before, after, *, bundle):
+def _fetch_previous(directory, before, after):
     old, new = before["commit"], after["commit"]
     require(SHA.fullmatch(old) and SHA.fullmatch(new), 5, "Invalid review revision")
     check_url(before["url"], source=True)
@@ -115,14 +115,54 @@ def review(directory, before, after, *, bundle):
         # pins in the isolated review checkout, even if the source URL changed.
         git("fetch", "--quiet", "--no-tags", "--depth=1", "--", before["url"], old,
             cwd=directory)
-    # Changing a selector can change the installed code without changing HEAD.
+
+
+def _selector_changes(before, after, fields):
+    """Changing a selector can change the installed code without changing HEAD."""
     diff = stat = ""
-    for field in ("url", "subpath", "manifest", "skill_name"):
+    for field in fields:
         if before.get(field) != after.get(field):
             stat += f"source.{field} changed\n"
             for sign, source in (("-", before), ("+", after)):
                 if field in source:
                     diff += f"{sign}source.{field} = {json.dumps(source[field], ensure_ascii=False)}\n"
+    return stat, diff
+
+
+def compare(directory, before, after):
+    """Describe an own update. Its content is trusted, so nothing here blocks the update.
+
+    Returns None when the installed commit can no longer be fetched or read.
+    """
+    stat, diff = _selector_changes(before, after, ("url", "ref", "subpath", "manifest",
+                                                   "skill_name", "runtime"))
+    left, right = _object(before["commit"], before), _object(after["commit"], after)
+    command = ["-c", f"core.attributesfile={os.devnull}", "-c", "core.quotepath=false", "diff",
+               "--no-color", "--no-ext-diff", "--no-textconv"]
+    try:
+        _fetch_previous(directory, before, after)
+        if left != right:
+            diff += git(*command, left, right, "--", cwd=directory, errors="replace")
+            stat += git(*command, "--stat=160,120", left, right, "--", cwd=directory, errors="replace")
+    except HubError:
+        return None
+    result = {"from": before["commit"], "to": after["commit"], "stat": stat, "diff": diff}
+    try:
+        lint_diff(diff)
+    except HubError:
+        # The installed side may hold a literal that the new version removes.
+        result.update(diff="", withheld="Possible secret literal, showing file names only")
+    try:
+        lint_text(stat, document=True)
+    except HubError:
+        result.update(stat="File names withheld\n", diff="", withheld="Possible secret literal")
+    return result
+
+
+def review(directory, before, after, *, bundle):
+    old, new = before["commit"], after["commit"]
+    _fetch_previous(directory, before, after)
+    stat, diff = _selector_changes(before, after, ("url", "subpath", "manifest", "skill_name"))
     comparisons = [(_object(old, before), _object(new, after), [])]
     if bundle and before.get("manifest") != after.get("manifest"):
         comparisons.append((_object(old, before, manifest=True), _object(new, after, manifest=True), []))

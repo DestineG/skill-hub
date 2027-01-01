@@ -10,9 +10,9 @@
   - `--catalog PATH` (defaults to `<repo_root>/catalog.toml`)
   - `--json` (outputs stable JSON envelope: `{"schema_version": 1, "command": "<cmd>", "ok": true|false, "results": ..., "errors": [...]}`; NEVER leaks secret values or raw host auth files)
 
-## 2. Commands (6 Core Operation Groups, 10 Subcommands)
+## 2. Commands (6 Core Operation Groups, 11 Subcommands)
 1. `list [--host agy,claude,codex]`
-   - Lists ONLY capabilities present in `<hub_home>/state.json`, their type, mode (`installed`|`dev`), short commit, per-host status (`enabled`|`disabled`|`diverged`|`broken`).
+   - Lists ONLY capabilities present in `<hub_home>/state.json`, their type, mode (`installed`|`dev`), short commit, per-host status (`enabled`|`disabled`|`diverged`|`broken`), and, when a previous version is kept, its short commit (`previous`) and `rolled_back` (`bool`).
 2. `catalog [--type skill|bundle] [--tag TAG]`
    - Read-only listing of `catalog.toml` entries with `platforms` (`null` for all), `supported` (`bool`), and local installed status.
 3. `install <name> [--to agy,claude,codex] [--dev LOCAL_PATH] [--build] [--dry-run]`
@@ -26,10 +26,14 @@
    - Re-runs preflight conflict check (blocks with exit code 3 if external item squatted the name while disabled), then re-mounts Skills + MCP from `state.json`'s `spec_snapshot` (`disabled -> enabled`).
 6. `disable <name> [--host agy,claude,codex]`
    - Unified across all 3 hosts: atomically removes Skill links AND unregisters MCP servers from host config, keeping `revisions/<rev_id>/` and sanitized `spec_snapshot` in `state.json` (`enabled -> disabled`).
-7. `update [<name> | --all] [--apply-third-party --confirm-sha <40hex>] [--dry-run]`
+7. `update [<name> | --all] [--apply-third-party] [--confirm-sha <40hex>] [--dry-run]`
    - Rejects units unsupported on the current OS (`exit 2`, prompting `uninstall`, zero clone; under `--all`, other units still update with `exit 12`).
-   - `trust = "own"`: resolves latest commit on `ref` (or pinned `commit`), clones & builds into a NEW immutable `revisions/<new_rev_id>/`, atomically switches each `enabled` host (keeping old rev untouched on any host that fails!), then GCs unreferenced old revisions.
-   - `trust = "third_party"`: fetches pinned SHA into temp/isolated cache, runs secret lint, prints `git diff --stat` + full diff without changing active mounts (exit 0). Only switches revision when explicitly invoked with `--apply-third-party --confirm-sha <40hex>`.
+   - `trust = "own"`: resolves latest commit on `ref` (or pinned `commit`), clones & builds into a NEW immutable `revisions/<new_rev_id>/`, atomically switches each `enabled` host (keeping old rev untouched on any host that fails!), then GCs unreferenced old revisions. The replaced revision stays as that host's single previous version.
+     - Compares only the unit's own subtree and source fields. Without changes and with an intact installed copy, reports `action: "unchanged"` and builds nothing. A damaged copy is reinstalled.
+     - Each changed host set adds a result with `from`, `to` and `stat`. `--dry-run` also fetches into a temporary directory and adds `diff`, without building or writing to the hub. If the installed commit is no longer available, `stat` says so and the update proceeds. A possible secret in the diff leaves only file names, with the reason in `withheld`.
+     - `--confirm-sha` without `--apply-third-party` takes one named own unit and exits `5` if the source has moved on.
+     - A version left through `rollback` reports `action: "held"` until the unit's own content changes again.
+   - `trust = "third_party"`: fetches pinned SHA into temp/isolated cache, runs secret lint, prints `git diff --stat` + full diff without changing active mounts (exit 0). Only switches revision when explicitly invoked with `--apply-third-party --confirm-sha <40hex>`. `--dry-run` fetches nothing and only reports whether the catalog pin differs.
 8. `doctor [--unit <name>] [--host <h>] [--mcp-smoke] [--smoke-timeout 5]`
    - Strictly read-only static checks: unsupported `platforms` on installed units, broken links, shadowing duplicates (including AGY `config/skills/` vs `skills.json`, Codex `~/.agents/skills/` vs `~/.codex/skills/`), `diverged` managed entries/blocks (including Claude structural `entry_sha256` per D-09), missing build artifacts, missing `requires_cli` binaries, missing `env_vars` (`var in os.environ` boolean check ONLY, NEVER print values!), secret lint, unresolved `pending_tx` or `pending_cleanup` (D-11).
    - With `--mcp-smoke`: performs live MCP `initialize` (`2025-11-25`) -> `notifications/initialized` -> `tools/list` check on stdio (single-line JSON-RPC + stdin close + process tree kill on timeout) and Streamable HTTP (`POST`, accepts `application/json` & `text/event-stream`, sends negotiated version/session-id). Never invokes business tools during smoke; never prints raw auth headers.
@@ -39,6 +43,9 @@
 10. `revert [--yes] [--dry-run]`
     - Requires `--yes` (unless `--dry-run`; `--dry-run` NEVER recovers or writes). Order is strictly: `user_home check (exit 3) -> full read-only DIVERGED preflight across all managed targets and pending_tx targets (exit 4, ZERO writes, no lock creation/recover/save!) -> acquire lock & re-verify -> recover pending_tx -> uninstall all units -> mandatory GC of deferred_gc & pending_cleanup` (D-10, D-11, D-12).
     - Surgically removes `skill-hub` managed blocks/entries (preserving external user entries; restoring 0-byte empty file if `existed_empty=true` and no external entries remain; removing newly created files if `existed_before=false` and no external entries remain). If any managed revision dir cannot be removed, retain `state.json` with `pending_cleanup` and exit `9` (`RECOVERY_REQUIRED`); only delete `state.json` when ZERO residue remains.
+11. `rollback <name> [--host agy,claude,codex] [--dry-run]`
+    - Returns each host to its previous version without the network, the catalog or a build, keeping its `enabled`/`disabled` status. The replaced version becomes the previous one, so a second `rollback` returns to it.
+    - Checks the complete retained revision like `enable` before switching, and uses the same transaction. Exits `2` with zero changes if no selected host, or any host named with `--host`, lacks a previous version. Without `--host`, other hosts report `action: "skip"`.
 
 ## 3. Exit Codes (Exact)
 - `0`: Success / idempotent no-op / third-party diff displayed

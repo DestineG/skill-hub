@@ -87,8 +87,8 @@ Transaction atomicity is guaranteed per **`(unit, host)`** pair: a failure on on
   shub enable <name> --host agy,claude,codex
   ```
 
-### 4. Updates & Supply-Chain Review (`update`)
-- Own capabilities (`trust = "own"`): resolves latest commit on `ref` (or pinned `commit`), builds into a new immutable revision directory, switches each enabled `(unit, host)` atomically, and GCs unreferenced old revisions (deferring locked revisions into `deferred_gc` for later retry):
+### 4. Updates, Supply-Chain Review & Rollback (`update`, `rollback`)
+- Own capabilities (`trust = "own"`): preview first and summarize the changes for the user, then update. Units without changes are skipped. Otherwise resolves latest commit on `ref` (or pinned `commit`), builds into a new immutable revision directory, switches each enabled `(unit, host)` atomically, keeps the replaced version as the single previous one, and GCs older revisions (deferring locked revisions into `deferred_gc` for later retry):
   ```bash
   shub update <name> --dry-run
   shub update <name>
@@ -99,6 +99,11 @@ Transaction atomicity is guaranteed per **`(unit, host)`** pair: a failure on on
   shub update <third-party-name>
   # After explicit user approval of the diff and SHA:
   shub update <third-party-name> --apply-third-party --confirm-sha <40-hex-sha>
+  ```
+- Return to the previous version when a new one misbehaves (offline, per host; repeat to switch back). `update` then reports `held` for the rejected version until the unit changes again. Separate programs and data written by a skill are not rolled back:
+  ```bash
+  shub rollback <name> --dry-run
+  shub rollback <name>
   ```
 
 ### 5. Diagnostics & Smoke Verification (`doctor`)
