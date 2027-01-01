@@ -61,9 +61,11 @@ See the [CLI contract](contracts/cli.md) for exact flags and exit codes. Success
 
 ## Tests
 
-Use the environment above. The suites create temporary local Git repositories, isolated host homes, a Claude CLI double, and a loopback HTTP server. They need no remote repositories, host credentials or external services.
+Use the environment above. The suites create temporary local Git repositories, isolated host homes, a Claude CLI double, and a loopback HTTP server. They need no remote repositories, host credentials or external services. One end-to-end test reads `rules-manager` from a checkout of `DestineG/skills` next to this repository, at `../skills`.
 
 ```powershell
 uv run --python 3.11 python -B -W error -m unittest discover -s tests/unit -v
 uv run --python 3.11 python -B -W error -m unittest discover -s tests/e2e -v
 ```
+
+GitHub Actions runs both suites on Windows and Linux for every push and pull request.

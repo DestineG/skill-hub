@@ -237,7 +237,10 @@ raise SystemExit(cli.main())
         write(self.cat, catalog)
         sources = tomllib.loads(catalog)["capabilities"]
         self.assertEqual(sources["skill-hub"]["source"]["subpath"], "skills/skill-hub")
-        self.assertTrue(all(item["source"]["url"].startswith("file://") for item in sources.values()))
+        # Bootstrap must stay offline. Opt-in capabilities may come from other repositories.
+        defaults = {name: item for name, item in sources.items() if item.get("default_bootstrap")}
+        self.assertEqual(set(defaults), set(shipped))
+        self.assertTrue(all(item["source"]["url"].startswith("file://") for item in defaults.values()))
 
         for mode in ("installed", "dev"):
             with self.subTest(mode=mode):
@@ -623,7 +626,7 @@ print("ready", flush=True)
 raise SystemExit(main())
 '''
         env = dict(os.environ, UV_OFFLINE="1", UV_NO_PROJECT="1", PYTHONWARNINGS="error",
-                   SKILL_HUB_LOCK_TIMEOUT_SEC="120")
+                   UV_CACHE_DIR=str(self.root / "uv-cache"), SKILL_HUB_LOCK_TIMEOUT_SEC="120")
         command = [resolve_command("uv"), "run", "--python", "3.11", "python", "-B", "-W", "error", "-c", program,
                    *self.flags, "install", "demo", "--dev", str(self.repo), "--to", "agy"]
         with state.lock(self.paths):
@@ -642,7 +645,9 @@ raise SystemExit(main())
 
     def invoke(self, *args, code=0, last=False):
         flags = [*args, *self.flags] if last else [*self.flags, *args]
-        env = dict(os.environ, UV_OFFLINE="1", UV_NO_PROJECT="1", PYTHONWARNINGS="error")
+        # Keep uv's own cache out of the user home, which tests expect to stay clean.
+        env = dict(os.environ, UV_OFFLINE="1", UV_NO_PROJECT="1", PYTHONWARNINGS="error",
+                   UV_CACHE_DIR=str(self.root / "uv-cache"))
         result = subprocess.run([resolve_command("uv"), "run", "--python", "3.11", "python",
                                  "-B", "-W", "error", "-m", "skill_hub", *flags], stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, timeout=45, env=env)
