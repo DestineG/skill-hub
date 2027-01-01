@@ -1,11 +1,11 @@
 ---
 name: skill-hub
-description: Manage local skills and Skill+MCP bundles across Antigravity, Claude Code, and Codex using the skill-hub (shub) CLI for catalog discovery, install, uninstall, enable, disable, update, doctor, bootstrap, and revert.
+description: Manage local skills and Skill+MCP bundles across Antigravity, Claude Code, and Codex using the skill-hub (shub) CLI for catalog discovery, install, uninstall, enable, disable, update, rollback, doctor, bootstrap, and revert.
 ---
 
 # skill-hub Companion Skill
 
-Use this skill whenever the user wants to inspect, install, uninstall, enable, disable, update, diagnose, bootstrap, or revert local Skills and Skill+MCP Bundles across **Antigravity (`agy`)**, **Claude Code (`claude`)**, and **Codex (`codex`)**.
+Use this skill whenever the user wants to inspect, install, uninstall, enable, disable, update, roll back, diagnose, bootstrap, or revert local Skills and Skill+MCP Bundles across **Antigravity (`agy`)**, **Claude Code (`claude`)**, and **Codex (`codex`)**.
 
 ## Strict Security & Zero-Trust Redlines
 
@@ -43,7 +43,7 @@ Global options are accepted **before or after** any subcommand:
 - `--catalog PATH`: override the default portable `<repo_root>/catalog.toml` (which references `skill-hub` and `rules-manager` via portable HTTPS Git URLs; for offline/fixture testing, instantiate `tests/fixtures/test-catalog.toml` with temporary `file://` Git repos and pass `--catalog`)
 - `--json`: emit stable JSON envelope `{"schema_version": 1, "command": "...", "ok": true|false, "results": ..., "errors": [...]}` (prefer `--json` when parsing output programmatically)
 
-## 6 Core Operation Groups (10 Subcommands)
+## Commands
 
 Transaction atomicity is guaranteed per **`(unit, host)`** pair: a failure on one `(unit, host)` rolls back cleanly without corrupting already-committed pairs (multi-target runs may exit `12` `PARTIAL`; `9` and `4` take precedence over `12`).
 

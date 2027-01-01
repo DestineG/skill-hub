@@ -405,6 +405,17 @@ class Security(Sandbox):
         self.assertEqual(self.binding()["resolved_commit"], new)
         self.invoke("revert", "--yes")
 
+    def test_trust_and_type_cannot_change_while_installed(self):
+        skill(self.repo)
+        sha = publish(self.repo)
+        self.install()
+        before = self.paths.ledger.read_bytes()
+        for change in (lambda: self.catalog(sha=sha), lambda: self.catalog("bundle")):
+            change()
+            self.install(code=5)
+            self.invoke("update", "demo", code=5)
+            self.assertEqual(before, self.paths.ledger.read_bytes())
+
     def test_header_policy(self):
         self.catalog("bundle")
         bundle(self.repo, HTTP + 'bearer_token_env_var = "SHUB_DEMO_CREDENTIAL"\n')

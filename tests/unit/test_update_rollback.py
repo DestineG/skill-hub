@@ -1,4 +1,4 @@
-"""Visible own updates and returning to the previous version (docs/更新和退回.md)."""
+"""Visible own updates and returning to the previous version (docs/02)."""
 
 import contextlib
 import io
