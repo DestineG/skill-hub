@@ -258,7 +258,7 @@ default_bootstrap = false
 [capabilities.sagnex.source]
 kind = "git"
 url = "https://github.com/hifunnie/sagnex-next.git"
-commit = "ce208dbde10b5bd708cb0ce3faf6641380dca422" # v1.10.0
+commit = "ba489f75ab227cf5557dece08189c00e46a0d2dc" # v1.11.0
 subpath = ".claude/skills/sagnex"
 manifest = "skill-bundle.toml"
 
