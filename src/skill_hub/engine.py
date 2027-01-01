@@ -5,7 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from . import builder, config, doctor, fs_ops, git_ops, runtime, state, tx
+from . import builder, checker, config, doctor, fs_ops, git_ops, runtime, state, tx
 from .adapters import adapter
 from .models import HubError, Report, require
 from .paths import inside
@@ -40,12 +40,13 @@ def listing(paths, data, hosts):
     return report
 
 
-def browse(paths, data, kind=None, tag=None):
+def browse(paths, data, kind=None, tag=None, *, detail=False):
     items = config.catalog(paths.catalog)
     return Report(results=[
         dict(name=name, type=item["type"], description=item["description"],
              tags=item.get("tags", []), platforms=item.get("platforms"),
-             supported=config.supported(item), installed=name in data["units"])
+             supported=config.supported(item), installed=name in data["units"],
+             **(dict(trust=item["trust"], hosts=item["hosts"], source=item["source"]) if detail else {}))
         for name, item in items.items()
         if (not kind or item["type"] == kind) and (not tag or tag in item.get("tags", []))
     ])
@@ -508,7 +509,9 @@ def run(paths, args):
     if cmd == "list":
         return listing(paths, state.load(paths), args.host)
     if cmd == "catalog":
-        return browse(paths, state.load(paths), args.type, args.tag)
+        return browse(paths, state.load(paths), args.type, args.tag, detail=args.json)
+    if cmd == "check":
+        return checker.run(paths, args)
     if cmd == "doctor":
         return doctor.run(paths, state.load(paths), args.unit, args.host,
                           args.mcp_smoke, args.smoke_timeout)

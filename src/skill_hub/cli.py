@@ -81,6 +81,11 @@ def parser(*, as_json=False):
     p = sub("catalog")
     p.add_argument("--type", choices=("skill", "bundle"))
     p.add_argument("--tag", type=nonblank)
+    p = sub("check")
+    p.add_argument("folder", metavar="LOCAL_PATH", type=nonblank)
+    p.add_argument("--type", choices=("skill", "bundle"))
+    p.add_argument("--trust", choices=("own", "third_party"), default="own")
+    p.add_argument("--name", type=nonblank)
     install = sub("install", "name", "to", "dry-run", "build", "apply-third-party")
     install.add_argument("--dev", metavar="LOCAL_PATH", type=nonblank)
     install.add_argument("--confirm-sha")
@@ -110,7 +115,7 @@ def _envelope(argv):
     probe = Parser(add_help=False)
     probe.add_argument("--catalog", "--hub-home", "--user-home", "--dev", "--to", "--from",
                        "--host", "--select", "--confirm-sha", "--tag", "--type", "--unit",
-                       "--smoke-timeout", nargs="?", dest="ignored")
+                       "--smoke-timeout", "--trust", "--name", nargs="?", dest="ignored")
     probe.add_argument("command", nargs="?", default="")
     hint, _ = probe.parse_known_args(options)
     return hint.command, as_json
@@ -163,5 +168,6 @@ def main(argv=None):
                 _print("  ".join(f"{k}={v}" for k, v in row.items()))
         for error in report.errors:
             _print(error["kind"], error.get("unit", ""), error.get("host", ""),
+                   error.get("path", ""),
                    error["message"], file=sys.stderr)
     return report.code

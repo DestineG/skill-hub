@@ -47,7 +47,7 @@ Global options are accepted **before or after** any subcommand:
 
 Transaction atomicity is guaranteed per **`(unit, host)`** pair: a failure on one `(unit, host)` rolls back cleanly without corrupting already-committed pairs (multi-target runs may exit `12` `PARTIAL`; `9` and `4` take precedence over `12`).
 
-### 1. Discovery & Inventory (`list`, `catalog`)
+### 1. Discovery & Inventory (`list`, `catalog`, `check`)
 - List capabilities currently tracked in `<hub_home>/state.json` (type, mode `installed|dev`, short commit, per-host status `enabled|disabled|diverged|broken`):
   ```bash
   shub list
@@ -57,6 +57,12 @@ Transaction atomicity is guaranteed per **`(unit, host)`** pair: a failure on on
   ```bash
   shub catalog
   shub catalog --type bundle --tag core
+  ```
+
+- Check a local folder before registering it (read-only; same rules as `install`; lists every problem with its file; never builds). `--type` is detected from `skill-bundle.toml`, and `--name` defaults to the folder name:
+  ```bash
+  shub check /path/to/folder --json
+  shub check /path/to/folder --trust third_party
   ```
 
 ### 2. Lifecycle (`install`, `uninstall`)
