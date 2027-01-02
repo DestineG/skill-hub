@@ -274,7 +274,7 @@ requires_cli = []
 [capabilities.slip.source]
 kind = "git"
 url = "https://github.com/DestineG/Slip.git"
-commit = "41f57fd4d8cf1d0f90899d7fd1ba6057192352a5" # v0.2.0
+ref = "main"
 subpath = "bundles/slip"
 manifest = "skill-bundle.toml"
 
