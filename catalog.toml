@@ -278,6 +278,20 @@ ref = "main"
 subpath = "bundles/slip"
 manifest = "skill-bundle.toml"
 
+[capabilities.sagnex-to-slip]
+type = "skill"
+trust = "own"
+description = "Refresh Sagnex active tasks into Slip's Today sticky note and safely sync checked items back."
+tags = ["planning", "notes", "workflow"]
+default_bootstrap = false
+platforms = ["windows"]
+
+[capabilities.sagnex-to-slip.source]
+kind = "git"
+url = "https://github.com/DestineG/skills.git"
+ref = "main"
+subpath = "sagnex-to-slip"
+
 # Copy this template and replace the URL and name with your own.
 # [capabilities.my-bundle]
 # type = "bundle"
